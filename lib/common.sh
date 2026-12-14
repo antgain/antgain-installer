@@ -271,6 +271,9 @@ ag_finalize_user_install() {
   ag_remove_user_cron_reboot || return 1
   if ag_install_user_systemd_unit; then
     ag_print_success "User service installed"
+    if ag_should_start_service; then
+      ag_wait_and_print_node_status "$(ag_antgain_bin)"
+    fi
     ag_print_info "Start/status: systemctl --user start/status antgain"
     ag_print_info "Starting before login after reboot requires systemd user lingering."
     return 0
@@ -284,6 +287,7 @@ ag_finalize_user_install() {
   fi
   ag_start_user_daemon || return 1
   ag_print_success "Node started in background"
+  ag_wait_and_print_node_status "$(ag_antgain_bin)"
 }
 
 ag_install_binary_to_dir() {
@@ -829,8 +833,8 @@ set +a
 case "\${1:-start}" in
   run) exec "\$BIN" run ;;
   start) exec "\$BIN" run --daemon ;;
-  stop|status|check|info) exec "\$BIN" "\$1" ;;
-  *) echo "Usage: \$0 {run|start|stop|status|check|info}" >&2; exit 1 ;;
+  stop|status|check|info|logs|health) exec "\$BIN" "\$@" ;;
+  *) echo "Usage: \$0 {run|start|stop|status|check|info|logs|health}" >&2; exit 1 ;;
 esac
 EOF
   chmod 755 "$ANTGAIN_LINUX_START_SCRIPT" || return 1
@@ -1183,6 +1187,7 @@ EOF
   fi
 
   if ag_should_start_service; then
+    ag_print_info "Starting systemd service (antgain.service)..."
     systemctl restart antgain.service || return 1
     sleep 2
     if systemctl is-active --quiet antgain.service; then
@@ -1355,6 +1360,69 @@ ag_start_service_if_installed() {
       fi
       return 0 ;;
   esac
+}
+
+# Wait briefly for the node to establish its Gateway connection (with live progress),
+# then print the live `antgain status` panel before exiting.
+ag_wait_and_print_node_status() {
+  local status_cmd="$1"
+  local wait_secs="${ANTGAIN_START_WAIT_SECS:-15}"
+  local elapsed=0 connected=0 status_out="" link_state="" is_tty=0
+  [ -t 2 ] && is_tty=1
+
+  if [ -z "$status_cmd" ] || [ ! -x "$status_cmd" ]; then
+    ag_print_service_status
+    return 0
+  fi
+
+  if [ "$is_tty" -eq 0 ]; then
+    ag_print_info "Waiting for AntGain network connection (up to ${wait_secs}s)..."
+  fi
+
+  while [ "$elapsed" -lt "$wait_secs" ]; do
+    status_out="$("$status_cmd" status 2>/dev/null || true)"
+    link_state="$(printf '%s\n' "$status_out" | awk -F'Gateway link:' '
+      NF > 1 {
+        s = $2
+        sub(/│.*$/, "", s)
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+        print s
+        exit
+      }
+    ')"
+
+    if [ "$link_state" = "connected" ]; then
+      connected=1
+      break
+    fi
+
+    elapsed=$((elapsed + 1))
+    if [ "$is_tty" -eq 1 ]; then
+      if [ -n "$link_state" ] && [ "$link_state" != "unknown" ]; then
+        printf '\r\033[K⏳ Connecting to AntGain network [%s]... (%ds/%ds)' "$link_state" "$elapsed" "$wait_secs" >&2
+      else
+        printf '\r\033[K⏳ Starting node and connecting... (%ds/%ds)' "$elapsed" "$wait_secs" >&2
+      fi
+    fi
+    sleep 1
+  done
+
+  if [ "$is_tty" -eq 1 ]; then
+    printf '\r\033[K' >&2
+  fi
+
+  if [ "$connected" -eq 1 ]; then
+    ag_print_success "Node is online and connected"
+  else
+    ag_print_warning "Service is running; still connecting in the background"
+    ag_print_info "Initial registration or automatic transport fallback may take a few more seconds."
+  fi
+
+  if [ -n "$status_out" ]; then
+    printf '%s\n' "$status_out" >&2
+  else
+    ag_print_service_status
+  fi
 }
 
 ag_print_service_status() {

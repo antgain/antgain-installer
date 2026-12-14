@@ -37,10 +37,15 @@ ag_log "System: ${OS_TYPE}/${ARCH_TYPE} (${PLATFORM_KEY})"
 [ -n "${TARGET_VERSION:-}" ] && ag_log "Target version: ${TARGET_VERSION}"
 [ -n "${ANTGAIN_API_KEY:-}" ] && ag_log "API key: provided (${#ANTGAIN_API_KEY} chars)"
 
+ag_log ""
+if [ -n "${ANTGAIN_API_KEY:-}" ] && ag_should_install_service; then
+  ag_print_info "[1/3] Installing AntGain CLI binary..."
+else
+  ag_print_info "Installing AntGain CLI binary..."
+fi
 ag_install_cli_binary "$PLATFORM_KEY" "${TARGET_VERSION:-}" "$ANTGAIN_INSTALL_DIR"
 
 ag_verify_cli_binary || exit 1
-ag_print_success "AntGain CLI binary installed"
 
 _run_service_install() {
   local service_script temporary="" credential_file rc=0
@@ -67,7 +72,8 @@ _run_service_install() {
     ANTGAIN_SERVICE_INSTALL_DIR="${ANTGAIN_SERVICE_INSTALL_DIR:-/usr/local/lib/antgain}" \
     ANTGAIN_LINUX_START_SCRIPT="$ANTGAIN_LINUX_START_SCRIPT" ANTGAIN_LINUX_ENV_FILE="$ANTGAIN_LINUX_ENV_FILE" \
     ANTGAIN_DEVICE_ID="${ANTGAIN_DEVICE_ID:-}" ANTGAIN_TRANSPORT="${ANTGAIN_TRANSPORT:-}" \
-    ANTGAIN_SERVICE_NAME="$ANTGAIN_SERVICE_NAME" \
+    ANTGAIN_SERVICE_NAME="$ANTGAIN_SERVICE_NAME" ANTGAIN_FROM_INSTALLER=1 \
+    ANTGAIN_START_WAIT_SECS="${ANTGAIN_START_WAIT_SECS:-}" \
     ANTGAIN_AUTO_START="$ANTGAIN_AUTO_START" ANTGAIN_NO_BOOT="${ANTGAIN_NO_BOOT:-}" \
     LOG_LEVEL="${LOG_LEVEL:-info}" \
     bash "$service_script" || rc=$?
@@ -81,7 +87,7 @@ if [ -n "${ANTGAIN_API_KEY:-}" ] && ag_should_install_service; then
   if [ "${ANTGAIN_USER_INSTALL:-}" = "1" ] || ! ag_can_elevate; then
     ag_finalize_user_install "$ANTGAIN_API_KEY" || { ag_print_linux_manual_start_hints; exit 1; }
   else
-    ag_print_info "Installing background service..."
+    ag_print_info "[2/3] Installing & starting background service..."
     if ! _run_service_install; then
       ag_print_error "Service setup did not complete; CLI binary is installed"
       ag_print_linux_manual_start_hints

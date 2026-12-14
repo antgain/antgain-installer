@@ -27,8 +27,10 @@ else
   rm -f "$_ag_common_tmp"
 fi
 
-ag_log "AntGain CLI Service Installer"
-ag_log "================================"
+if [ "${ANTGAIN_FROM_INSTALLER:-}" != "1" ]; then
+  ag_log "AntGain CLI Service Installer"
+  ag_log "================================"
+fi
 
 ag_need_root
 
@@ -39,8 +41,10 @@ if [ -z "$(ag_antgain_bin)" ]; then
   exit 1
 fi
 
-ag_print_success "Found antgain at: $(ag_antgain_bin)"
-ag_verify_cli_binary || exit 1
+if [ "${ANTGAIN_FROM_INSTALLER:-}" != "1" ]; then
+  ag_print_success "Found antgain at: $(ag_antgain_bin)"
+  ag_verify_cli_binary || exit 1
+fi
 
 # API key: private handoff file > arg > env > prompt
 if [ -n "${ANTGAIN_API_KEY_FILE:-}" ]; then
@@ -93,15 +97,42 @@ if ! ag_install_and_start_service "$ANTGAIN_API_KEY" "$skip_confirm"; then
   ag_print_linux_manual_start_hints
   exit 1
 fi
-ag_print_service_status
 
-ag_log ""
-ag_print_success "Service installation complete"
-if ag_has_systemd; then
-  ag_log "  Linux:   sudo systemctl status antgain"
+if ag_should_start_service; then
+  ag_log ""
+  if [ "${ANTGAIN_FROM_INSTALLER:-}" = "1" ]; then
+    ag_print_info "[3/3] Checking node connection status..."
+  else
+    ag_print_info "Checking node connection status..."
+  fi
+  ag_wait_and_print_node_status "${ANTGAIN_LINUX_START_SCRIPT:-/usr/local/sbin/antgain-service}"
 else
-  ag_log "  Linux:   sudo ${ANTGAIN_LINUX_START_SCRIPT:-/usr/local/sbin/antgain-service} status"
-  ag_log "           sudo /etc/init.d/antgain status  (if present)"
+  ag_print_service_status
 fi
-ag_log "  macOS:   sudo launchctl print system/${ANTGAIN_SERVICE_NAME}"
-ag_log "  Uninstall all: curl --connect-timeout 15 --max-time 60 -fsSL ${ANTGAIN_INSTALL_BASE}/uninstall-cli.sh | sudo bash"
+
+boot_label="enabled"
+ag_should_enable_on_boot || boot_label="disabled (ANTGAIN_NO_BOOT=1)"
+ag_log ""
+ag_print_success "Installation complete (auto-start on boot: ${boot_label})"
+ag_log "Useful commands:"
+case "$(uname -s)" in
+  Darwin*)
+    ag_log "  Status:     sudo antgain status"
+    ag_log "  Logs:       tail -f /var/log/antgain.log"
+    ag_log "  Stop:       sudo antgain stop"
+    ag_log "  Service:    sudo launchctl print system/${ANTGAIN_SERVICE_NAME}"
+    ;;
+  *)
+    if ag_has_systemd; then
+      ag_log "  Status:     sudo antgain status"
+      ag_log "  Logs:       sudo journalctl -u antgain -f"
+      ag_log "  Restart:    sudo systemctl restart antgain"
+    else
+      ag_log "  Status:     sudo ${ANTGAIN_LINUX_START_SCRIPT:-/usr/local/sbin/antgain-service} status"
+      ag_log "  Logs:       sudo ${ANTGAIN_LINUX_START_SCRIPT:-/usr/local/sbin/antgain-service} logs -f"
+      ag_log "  Stop:       sudo ${ANTGAIN_LINUX_START_SCRIPT:-/usr/local/sbin/antgain-service} stop"
+    fi
+    ;;
+esac
+ag_log "  Uninstall:  curl --connect-timeout 15 --max-time 60 -fsSL ${ANTGAIN_INSTALL_BASE}/uninstall-cli.sh | sudo bash"
+ag_log "Dashboard: https://antgain.app/dashboard"
