@@ -80,7 +80,7 @@ antgain restart
 
 ## `antgain status`
 
-Shows whether the node is running and your account summary (balance, traffic, and related stats).
+Shows live node process and Gateway connection status (no account email, IP, or device ID is exposed in public output).
 
 | Option | Description |
 |--------|-------------|
@@ -108,7 +108,7 @@ antgain info
 
 ## `antgain logs`
 
-Shows the node **audit log** (`antgain.log`). Secrets are redacted in the file.
+Shows the sanitized node **audit log** (`antgain.log`), including lifecycle events and static fault codes (secrets, Gateway IPs, and device IDs are excluded).
 
 | Option | Short | Description |
 |--------|-------|-------------|

@@ -27,7 +27,7 @@ curl -fsSL https://install.antgain.app/install-cli.sh | ANTGAIN_SKIP_START=1 bas
 To install a specific release:
 
 ```bash
-curl -fsSL https://install.antgain.app/install-cli.sh | VERSION=1.1.4 ANTGAIN_API_KEY='PASTE_YOUR_API_KEY_HERE' bash
+curl -fsSL https://install.antgain.app/install-cli.sh | VERSION=1.1.6 ANTGAIN_API_KEY='PASTE_YOUR_API_KEY_HERE' bash
 ```
 
 ## Check your node

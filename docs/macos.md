@@ -14,7 +14,7 @@ curl -fsSL https://install.antgain.app/install-cli.sh | ANTGAIN_API_KEY='PASTE_Y
 
 The script downloads the latest release, verifies its SHA-256, and selects the correct build for your Mac. With administrator access it installs a LaunchDaemon and starts the node. Without administrator access it installs under `~/.local/bin` and starts a background process.
 
-For a specific release, use `VERSION=1.1.4` before `bash` in the command above. A device ID is generated on first start and preserved during updates and reinstalls.
+For a specific release, use `VERSION=1.1.6` before `bash` in the command above. A device ID is generated on first start and preserved during updates and reinstalls.
 
 ## Check and manage your node
 

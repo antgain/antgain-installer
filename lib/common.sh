@@ -397,8 +397,8 @@ ag_parse_cli_args() {
   TARGET_VERSION="${TARGET_VERSION:-${VERSION:-}}"
   ANTGAIN_API_KEY="${ANTGAIN_API_KEY:-}"
 
-  # curl | bash -s 1.1.4  → version is in $0, not $@
-  # curl | bash -s -- 1.1.4  → version is in $1 (preferred)
+  # curl | bash -s 1.1.6  → version is in $0, not $@
+  # curl | bash -s -- 1.1.6  → version is in $1 (preferred)
   if ! ag_is_shell_or_script_path "$0"; then
     ag_apply_cli_arg "$0"
   fi
@@ -414,8 +414,8 @@ ag_validate_cli_install_args() {
   if [ -n "${ANTGAIN_API_KEY:-}" ] && ag_is_version_string "$ANTGAIN_API_KEY"; then
     ag_print_error "The API key argument looks like a version number ($ANTGAIN_API_KEY)."
     ag_log "Your install script may be outdated, or arguments were parsed incorrectly."
-    ag_log "Try:  curl --connect-timeout 15 --max-time 60 -fsSL .../install-cli.sh | VERSION=1.1.4 ANTGAIN_API_KEY=your-key bash"
-    ag_log "Or:   curl --connect-timeout 15 --max-time 60 -fsSL .../install-cli.sh | bash -s -- 1.1.4 your-key"
+    ag_log "Try:  curl --connect-timeout 15 --max-time 60 -fsSL .../install-cli.sh | VERSION=1.1.6 ANTGAIN_API_KEY=your-key bash"
+    ag_log "Or:   curl --connect-timeout 15 --max-time 60 -fsSL .../install-cli.sh | bash -s -- 1.1.6 your-key"
     return 1
   fi
   if [ -n "${TARGET_VERSION:-}" ] && [ -z "${ANTGAIN_API_KEY:-}" ] && [ "$#" -ge 2 ]; then
@@ -479,7 +479,7 @@ ag_fetch_cli_release() {
   fi
   if [ -z "$json" ]; then
     ag_print_error "Failed to fetch ${ANTGAIN_R2_BASE_URL}/cli/latest.json (and root latest.json)"
-    echo "Specify a version: curl ... | bash -s -- 1.1.4" >&2
+    echo "Specify a version: curl ... | bash -s -- 1.1.6" >&2
     return 1
   fi
   ag_print_info "Using ${pointer}"
@@ -489,8 +489,8 @@ ag_fetch_cli_release() {
   if [ -z "$CLI_VERSION" ]; then
     ag_print_error "Could not resolve release for platform: $platform_key"
     ag_log "Pin a version explicitly (note the -- after -s):"
-    ag_log "  curl --connect-timeout 15 --max-time 60 -fsSL ${ANTGAIN_INSTALL_BASE:-https://install.antgain.app}/install-cli.sh | bash -s -- 1.1.4"
-    ag_log "Or set: curl ... | VERSION=1.1.4 bash"
+    ag_log "  curl --connect-timeout 15 --max-time 60 -fsSL ${ANTGAIN_INSTALL_BASE:-https://install.antgain.app}/install-cli.sh | bash -s -- 1.1.6"
+    ag_log "Or set: curl ... | VERSION=1.1.6 bash"
     return 1
   fi
 

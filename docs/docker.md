@@ -1,8 +1,43 @@
 # AntGain Node for Docker
 
-Share unused bandwidth with AntGain using Docker. Install and start Docker first, then follow the steps below in a Linux, macOS, or NAS terminal.
+Share unused bandwidth with AntGain using Docker (`linux/amd64`, `linux/arm64`, `linux/arm/v7` — Linux, macOS, Raspberry Pi, and Synology / QNAP / Unraid NAS).
 
-## 1. Get your API key
+## Quick Install (One-Line Script)
+
+1. Sign up or sign in at [AntGain](https://antgain.app) and copy your **API Key** from [Account Settings](https://antgain.app/dashboard/settings).
+2. Replace `PASTE_YOUR_API_KEY_HERE` and run:
+
+```bash
+curl -fsSL https://install.antgain.app/install-docker.sh | ANTGAIN_API_KEY='PASTE_YOUR_API_KEY_HERE' bash
+```
+
+What this script does:
+- Checks Docker Engine (on Linux, pass `--install-docker` to install Docker automatically if missing)
+- Pulls `pinors/antgain-cli:latest` (or `:v<version>` with `--version 1.1.6`)
+- Creates or reuses the persistent `antgain-data` volume (`/data/.antgain`) so your device ID stays consistent
+- Starts `antgain-node` with `--restart unless-stopped`, Docker health checks, and waits up to 15s to confirm Gateway connectivity
+
+Common one-line options:
+
+```bash
+# Auto-install Docker Engine on Linux if not installed yet
+curl -fsSL https://install.antgain.app/install-docker.sh | ANTGAIN_API_KEY='PASTE_YOUR_API_KEY_HERE' bash -s -- --install-docker
+
+# Pin a specific version
+curl -fsSL https://install.antgain.app/install-docker.sh | ANTGAIN_API_KEY='PASTE_YOUR_API_KEY_HERE' bash -s -- --version 1.1.6
+
+# Upgrade an existing container in place (with health verification and automatic rollback)
+curl -fsSL https://install.antgain.app/docker-update.sh | bash -s -- antgain-node
+
+# Uninstall the container (add --purge to also delete the antgain-data volume)
+curl -fsSL https://install.antgain.app/install-docker.sh | bash -s -- --uninstall
+```
+
+---
+
+## Manual Setup (`docker run`)
+
+### 1. Get your API key
 
 1. Sign up or sign in at [AntGain](https://antgain.app).
 2. Open [Account Settings](https://antgain.app/dashboard/settings) and find **API Key**.
@@ -52,6 +87,10 @@ The device ID is generated automatically on first start and saved in `antgain-da
 ```bash
 # View recent output
 docker logs --tail 100 antgain-node
+
+# Check live status and audit logs
+docker exec antgain-node antgain status
+docker exec antgain-node antgain logs -n 50
 
 # Check the node connection
 docker exec antgain-node antgain health
@@ -114,6 +153,7 @@ You normally do not need to do this. Only two environment variables are needed f
 |----------|----------|-------------|
 | `ANTGAIN_API_KEY` | Yes | Copy it from Account Settings. |
 | `ANTGAIN_DEVICE_ID` | No | A UUID for this node. Leave it unset to generate and save one automatically. |
+| `ANTGAIN_TRANSPORT` | No | Network transport mode. **Keep `auto` (default, recommended)** — uses fast QUIC/UDP and falls back to TCP/TLS automatically. Set `tcp` only if your network permanently blocks UDP. |
 
 If you want to specify an ID **before starting a new node**, generate a UUID:
 

@@ -3,9 +3,9 @@ set -euo pipefail
 
 # AntGain CLI installer
 #   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | bash
-#   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | bash -s -- 1.1.4
+#   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | bash -s -- 1.1.6
 #   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | bash -s -- YOUR_API_KEY
-#   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | VERSION=1.1.4 bash
+#   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | VERSION=1.1.6 bash
 # See README.md: command syntax, version pinning, macOS quarantine, publishing releases.
 #
 # Env: VERSION, ANTGAIN_API_KEY, ANTGAIN_AUTO_START=true, ANTGAIN_SKIP_START=1

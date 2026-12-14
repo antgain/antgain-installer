@@ -20,7 +20,7 @@ The installer downloads the latest release, checks its SHA-256, adds `antgain` t
 
 To install without starting, set `$env:ANTGAIN_SKIP_START = "1"` before running the installer. Remove that variable afterwards with `Remove-Item Env:ANTGAIN_SKIP_START`.
 
-If you need a specific release, set `$env:VERSION = "1.1.4"` before running the installer. Remove it afterwards with `Remove-Item Env:VERSION`.
+If you need a specific release, set `$env:VERSION = "1.1.6"` before running the installer. Remove it afterwards with `Remove-Item Env:VERSION`.
 
 ## Everyday commands
 

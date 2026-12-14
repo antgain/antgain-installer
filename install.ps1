@@ -1,7 +1,7 @@
-# AntGain CLI Windows Installer
+﻿# AntGain CLI Windows Installer
 # Usage:
 #   irm https://install.antgain.app/install.ps1 | iex
-#   $env:VERSION="1.1.4"; $env:ANTGAIN_API_KEY="YOUR_KEY"; irm https://install.antgain.app/install.ps1 | iex
+#   $env:VERSION="1.1.6"; $env:ANTGAIN_API_KEY="YOUR_KEY"; irm https://install.antgain.app/install.ps1 | iex
 #   $env:ANTGAIN_API_KEY="YOUR_KEY"; irm https://install.antgain.app/install.ps1 | iex
 
 [CmdletBinding()]
