@@ -11,7 +11,7 @@ Available on every command:
 | Option | Environment variable | Description |
 |--------|----------------------|-------------|
 | `--api-key <KEY>` | `ANTGAIN_API_KEY` | Your API key. If omitted, the CLI uses a key saved from a previous login. |
-| — | `ANTGAIN_TRANSPORT` | Network transport mode. Keep default `auto` (QUIC/UDP with automatic TCP/TLS fallback); set `tcp` only on networks that permanently block outbound UDP. |
+| — | `ANTGAIN_TRANSPORT` | Leave unset for automatic connection handling. Set `tcp` only if your firewall permanently blocks UDP. |
 | `--help` | — | Show help |
 | `--version` | — | Show CLI version |
 
@@ -81,7 +81,7 @@ antgain restart
 
 ## `antgain status`
 
-Shows live node process and Gateway connection status (no account email, IP, or device ID is exposed in public output).
+Shows live node process and connection status. Open your [Dashboard](https://antgain.app/dashboard) for account activity and earnings.
 
 | Option | Description |
 |--------|-------------|
@@ -109,7 +109,7 @@ antgain info
 
 ## `antgain logs`
 
-Shows the sanitized node **audit log** (`antgain.log`), including lifecycle events and static fault codes (secrets, Gateway IPs, and device IDs are excluded).
+Shows sanitized node audit logs (`antgain.log`). Logs automatically redact sensitive details and include short diagnostic codes for support.
 
 | Option | Short | Description |
 |--------|-------|-------------|
