@@ -797,6 +797,12 @@ ag_write_linux_env_file() {
       # Preserve a previously configured optional identity when no override is given.
       grep '^ANTGAIN_DEVICE_ID=' "$ANTGAIN_LINUX_ENV_FILE" || true
     fi
+    if [ -n "${ANTGAIN_TRANSPORT:-}" ]; then
+      printf 'ANTGAIN_TRANSPORT=%q\n' "$ANTGAIN_TRANSPORT"
+    elif [ -f "$ANTGAIN_LINUX_ENV_FILE" ]; then
+      # Preserve a previously configured optional transport when no override is given.
+      grep '^ANTGAIN_TRANSPORT=' "$ANTGAIN_LINUX_ENV_FILE" || true
+    fi
   } >"$temporary" || { rm -f "$temporary"; return 1; }
   mv -f "$temporary" "$ANTGAIN_LINUX_ENV_FILE" || { rm -f "$temporary"; return 1; }
   if [ "$EUID" -eq 0 ] && [ "$(uname -s)" = Linux ] && id antgain >/dev/null 2>&1; then
@@ -1239,7 +1245,7 @@ ag_install_launchd_service() {
     <true/>
   </dict>
   <key>ThrottleInterval</key>
-  <integer>60</integer>
+  <integer>10</integer>
   <key>StandardOutPath</key>
   <string>/var/log/antgain.log</string>
   <key>StandardErrorPath</key>
@@ -1253,6 +1259,7 @@ EOF
   touch /var/log/antgain.log /var/log/antgain.error.log
   chmod 644 /var/log/antgain.log /var/log/antgain.error.log
 
+  ag_print_info "Configuring LaunchDaemon (${ANTGAIN_SERVICE_NAME})..."
   launchctl bootout "system/${ANTGAIN_SERVICE_NAME}" 2>/dev/null || true
   launchctl unload "$plist" 2>/dev/null || true
   sleep 1
@@ -1266,12 +1273,23 @@ EOF
   launchctl bootstrap system "$plist" || return 1
 
   if ag_should_start_service; then
-    launchctl kickstart -k "system/${ANTGAIN_SERVICE_NAME}" || return 1
-    sleep 2
-    if launchctl print "system/${ANTGAIN_SERVICE_NAME}" 2>/dev/null | grep 'state = running' >/dev/null; then
-      ag_print_success "LaunchDaemon running"
-      return 0
+    # When RunAtLoad=true, bootstrap already spawns the daemon; calling `kickstart -k`
+    # immediately kills a sub-second process and triggers launchd ThrottleInterval.
+    if ! ag_should_enable_on_boot; then
+      launchctl kickstart "system/${ANTGAIN_SERVICE_NAME}" || return 1
     fi
+    local _wait=0
+    while [ "$_wait" -lt 6 ]; do
+      sleep 1
+      if launchctl print "system/${ANTGAIN_SERVICE_NAME}" 2>/dev/null | grep 'state = running' >/dev/null; then
+        ag_print_success "LaunchDaemon running"
+        return 0
+      fi
+      if [ "$_wait" -eq 2 ]; then
+        launchctl kickstart "system/${ANTGAIN_SERVICE_NAME}" 2>/dev/null || true
+      fi
+      _wait=$((_wait + 1))
+    done
     ag_print_warning "LaunchDaemon may not be running yet (enabled on boot)"
     ag_print_info "Check: tail -f /var/log/antgain.error.log"
     return 1

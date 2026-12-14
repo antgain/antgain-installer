@@ -66,7 +66,8 @@ _run_service_install() {
     ANTGAIN_INSTALL_DIR="$ANTGAIN_INSTALL_DIR" ANTGAIN_DATA_DIR="$ANTGAIN_DATA_DIR" \
     ANTGAIN_SERVICE_INSTALL_DIR="${ANTGAIN_SERVICE_INSTALL_DIR:-/usr/local/lib/antgain}" \
     ANTGAIN_LINUX_START_SCRIPT="$ANTGAIN_LINUX_START_SCRIPT" ANTGAIN_LINUX_ENV_FILE="$ANTGAIN_LINUX_ENV_FILE" \
-    ANTGAIN_DEVICE_ID="${ANTGAIN_DEVICE_ID:-}" ANTGAIN_SERVICE_NAME="$ANTGAIN_SERVICE_NAME" \
+    ANTGAIN_DEVICE_ID="${ANTGAIN_DEVICE_ID:-}" ANTGAIN_TRANSPORT="${ANTGAIN_TRANSPORT:-}" \
+    ANTGAIN_SERVICE_NAME="$ANTGAIN_SERVICE_NAME" \
     ANTGAIN_AUTO_START="$ANTGAIN_AUTO_START" ANTGAIN_NO_BOOT="${ANTGAIN_NO_BOOT:-}" \
     LOG_LEVEL="${LOG_LEVEL:-info}" \
     bash "$service_script" || rc=$?
@@ -86,7 +87,6 @@ if [ -n "${ANTGAIN_API_KEY:-}" ] && ag_should_install_service; then
       ag_print_linux_manual_start_hints
       exit 1
     fi
-    ag_print_service_status
   fi
 elif [ -n "${ANTGAIN_API_KEY:-}" ] && ! ag_should_install_service; then
   ag_save_user_api_key "$ANTGAIN_API_KEY" || exit 1
