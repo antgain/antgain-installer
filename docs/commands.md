@@ -11,6 +11,7 @@ Available on every command:
 | Option | Environment variable | Description |
 |--------|----------------------|-------------|
 | `--api-key <KEY>` | `ANTGAIN_API_KEY` | Your API key. If omitted, the CLI uses a key saved from a previous login. |
+| — | `ANTGAIN_TRANSPORT` | Network transport mode. Keep default `auto` (QUIC/UDP with automatic TCP/TLS fallback); set `tcp` only on networks that permanently block outbound UDP. |
 | `--help` | — | Show help |
 | `--version` | — | Show CLI version |
 

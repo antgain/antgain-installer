@@ -232,6 +232,20 @@ docker compose up -d --force-recreate
 
 Keep the data volume. Do not use `docker compose down -v` unless you intend to delete this node's saved data.
 
+## Network & transport (UDP-restricted networks)
+
+Keep the default **`ANTGAIN_TRANSPORT=auto`** on home broadband and standard servers — the container prefers fast QUIC/UDP and automatically falls back to TCP/TLS whenever outbound UDP is blocked or unstable.
+
+Only force TCP mode on corporate, campus, cloud, or NAS networks where outbound UDP is **permanently blocked or heavily throttled** and you want to skip initial UDP probing:
+
+```bash
+# With the one-line installer
+curl -fsSL https://install.antgain.app/install-docker.sh | ANTGAIN_API_KEY='PASTE_YOUR_API_KEY_HERE' bash -s -- --transport tcp
+
+# Or with antgain.env (then recreate the container)
+printf 'ANTGAIN_TRANSPORT=tcp\n' >> antgain.env
+```
+
 ## Need help?
 
 If the node cannot connect, check your internet connection and API key, then read `docker logs --tail 100 antgain-node`. After correcting the key in `antgain.env`, recreate the container to apply it.
