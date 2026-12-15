@@ -69,22 +69,23 @@ if [ "${ANTGAIN_UNINSTALL_SCOPE:-}" != system ]; then
     fi
     rm -f "$tab"
   fi
-  if [ -x "${user_home}/.antgain/service.sh" ]; then
-    user_run "${user_home}/.antgain/service.sh" stop || true
+  state_home="${ANTGAIN_HOME:-$user_home}"
+  if [ -x "${state_home}/.antgain/service.sh" ]; then
+    user_run "${state_home}/.antgain/service.sh" stop || true
   fi
   if [ -x "${user_home}/.local/bin/antgain" ]; then
-    user_run env ANTGAIN_DATA_DIR="${user_home}/.antgain" "${user_home}/.local/bin/antgain" stop || true
+    user_run env ANTGAIN_HOME="${ANTGAIN_HOME:-}" ANTGAIN_DATA_DIR="${state_home}/.antgain" "${user_home}/.local/bin/antgain" stop || true
     remove_cli_files "${user_home}/.local/bin"
   fi
   if [ -n "${ANTGAIN_INSTALL_DIR:-}" ] && [[ "$ANTGAIN_INSTALL_DIR" == "$user_home/"* ]]; then
     if [ -x "${ANTGAIN_INSTALL_DIR}/antgain" ]; then
-      user_run env ANTGAIN_DATA_DIR="${user_home}/.antgain" "${ANTGAIN_INSTALL_DIR}/antgain" stop || true
+      user_run env ANTGAIN_HOME="${ANTGAIN_HOME:-}" ANTGAIN_DATA_DIR="${state_home}/.antgain" "${ANTGAIN_INSTALL_DIR}/antgain" stop || true
     fi
     remove_cli_files "$ANTGAIN_INSTALL_DIR"
   fi
-  rm -f "${user_home}/.antgain/service.sh" "${user_home}/.antgain/service.env" "${user_home}/.antgain/env"
-  if [ -d "${user_home}/.antgain" ] && purge_requested; then
-    remove_data "${user_home}/.antgain"
+  rm -f "${state_home}/.antgain/service.sh" "${state_home}/.antgain/service.env" "${state_home}/.antgain/env" "${state_home}/antgain.lock"
+  if [ -d "${state_home}/.antgain" ] && purge_requested; then
+    remove_data "${state_home}/.antgain"
   fi
 fi
 
@@ -101,7 +102,7 @@ if [ "$EUID" -ne 0 ]; then
     curl --connect-timeout 15 --max-time 60 -fsSL "${ANTGAIN_INSTALL_BASE}/uninstall-cli.sh" -o "$temporary"
     sudo env ANTGAIN_UNINSTALL_SCOPE=system \
       ANTGAIN_UNINSTALL_YES="${ANTGAIN_UNINSTALL_YES:-}" ANTGAIN_UNINSTALL_PURGE="${ANTGAIN_UNINSTALL_PURGE:-}" \
-      ANTGAIN_DATA_DIR="$ANTGAIN_DATA_DIR" ANTGAIN_INSTALL_DIR="$ANTGAIN_INSTALL_DIR" \
+      ANTGAIN_DATA_DIR="$ANTGAIN_DATA_DIR" ANTGAIN_HOME="${ANTGAIN_HOME:-}" ANTGAIN_INSTALL_DIR="$ANTGAIN_INSTALL_DIR" \
       ANTGAIN_SERVICE_NAME="$ANTGAIN_SERVICE_NAME" ANTGAIN_INSTALL_BASE="$ANTGAIN_INSTALL_BASE" \
       ANTGAIN_SERVICE_INSTALL_DIR="${ANTGAIN_SERVICE_INSTALL_DIR:-/usr/local/lib/antgain}" \
       ANTGAIN_LINUX_START_SCRIPT="$ANTGAIN_LINUX_START_SCRIPT" ANTGAIN_LINUX_ENV_FILE="$ANTGAIN_LINUX_ENV_FILE" \

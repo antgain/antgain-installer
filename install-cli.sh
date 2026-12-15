@@ -8,7 +8,7 @@ set -euo pipefail
 #   curl --connect-timeout 15 --max-time 60 -fsSL https://install.antgain.app/install-cli.sh | VERSION=1.1.6 bash
 # See README.md: command syntax, version pinning, macOS quarantine, publishing releases.
 #
-# Env: VERSION, ANTGAIN_API_KEY, ANTGAIN_AUTO_START=true, ANTGAIN_SKIP_START=1
+# Env: VERSION, ANTGAIN_API_KEY, ANTGAIN_HOME, ANTGAIN_DATA_DIR, ANTGAIN_AUTO_START=true, ANTGAIN_SKIP_START=1
 
 _ag_installer_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 if [ -n "$_ag_installer_root" ] && [ -f "${_ag_installer_root}/lib/common.sh" ]; then
@@ -35,6 +35,7 @@ ag_validate_cli_install_args || exit 1
 
 ag_log "System: ${OS_TYPE}/${ARCH_TYPE} (${PLATFORM_KEY})"
 [ -n "${TARGET_VERSION:-}" ] && ag_log "Target version: ${TARGET_VERSION}"
+[ -n "${ANTGAIN_HOME:-}" ] && ag_log "Home dir: ${ANTGAIN_HOME}"
 [ -n "${ANTGAIN_API_KEY:-}" ] && ag_log "API key: provided (${#ANTGAIN_API_KEY} chars)"
 
 ag_log ""
@@ -69,6 +70,7 @@ _run_service_install() {
     ANTGAIN_INSTALLER_DIR="$_ag_installer_root" ANTGAIN_SKIP_CONFIRM=1 \
     ANTGAIN_INSTALL_BASE="$ANTGAIN_INSTALL_BASE" ANTGAIN_R2_BASE_URL="$ANTGAIN_R2_BASE_URL" \
     ANTGAIN_INSTALL_DIR="$ANTGAIN_INSTALL_DIR" ANTGAIN_DATA_DIR="$ANTGAIN_DATA_DIR" \
+    ANTGAIN_HOME="${ANTGAIN_HOME:-}" \
     ANTGAIN_SERVICE_INSTALL_DIR="${ANTGAIN_SERVICE_INSTALL_DIR:-/usr/local/lib/antgain}" \
     ANTGAIN_LINUX_START_SCRIPT="$ANTGAIN_LINUX_START_SCRIPT" ANTGAIN_LINUX_ENV_FILE="$ANTGAIN_LINUX_ENV_FILE" \
     ANTGAIN_DEVICE_ID="${ANTGAIN_DEVICE_ID:-}" ANTGAIN_TRANSPORT="${ANTGAIN_TRANSPORT:-}" \
@@ -95,6 +97,11 @@ if [ -n "${ANTGAIN_API_KEY:-}" ] && ag_should_install_service; then
     fi
   fi
 elif [ -n "${ANTGAIN_API_KEY:-}" ] && ! ag_should_install_service; then
+  if [ -n "${ANTGAIN_HOME:-}" ]; then
+    mkdir -p "$ANTGAIN_HOME"
+    export ANTGAIN_HOME
+    export ANTGAIN_DATA_DIR
+  fi
   ag_save_user_api_key "$ANTGAIN_API_KEY" || exit 1
   ag_print_info "Skipped service install (ANTGAIN_SKIP_START). Run: curl --connect-timeout 15 --max-time 60 -fsSL ${ANTGAIN_INSTALL_BASE}/install-cli-service.sh | sudo bash -s -- YOUR_API_KEY"
 else

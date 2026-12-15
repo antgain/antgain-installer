@@ -4,6 +4,10 @@
 ANTGAIN_INSTALL_BASE="${ANTGAIN_INSTALL_BASE:-https://install.antgain.app}"
 ANTGAIN_R2_BASE_URL="${ANTGAIN_R2_BASE_URL:-${R2_BASE_URL:-https://cdn.iprobe.io}}"
 ANTGAIN_INSTALL_DIR="${ANTGAIN_INSTALL_DIR:-${INSTALL_DIR:-/usr/local/bin}}"
+if [ -n "${ANTGAIN_HOME:-}" ] && [ "$ANTGAIN_HOME" != "/" ]; then
+  ANTGAIN_HOME="${ANTGAIN_HOME%/}"
+fi
+ANTGAIN_DATA_DIR="${ANTGAIN_DATA_DIR:-${ANTGAIN_HOME:+${ANTGAIN_HOME}/.antgain}}"
 ANTGAIN_DATA_DIR="${ANTGAIN_DATA_DIR:-/var/lib/antgain}"
 ANTGAIN_SERVICE_NAME="${ANTGAIN_SERVICE_NAME:-app.antgain.cli}"
 ANTGAIN_AUTO_START="${ANTGAIN_AUTO_START:-true}"
@@ -172,6 +176,8 @@ ag_start_user_daemon() {
 
   export PATH="${ANTGAIN_INSTALL_DIR}:${PATH:-}"
   export ANTGAIN_API_KEY="$api_key"
+  [ -n "${ANTGAIN_HOME:-}" ] && export ANTGAIN_HOME
+  [ -n "${ANTGAIN_DATA_DIR:-}" ] && export ANTGAIN_DATA_DIR
 
   "$bin" stop >/dev/null 2>&1 || true
   sleep 1
@@ -185,17 +191,18 @@ ag_install_user_systemd_unit() {
   [ "${OS_TYPE:-}" = "linux" ] || return 1
   command -v systemctl >/dev/null 2>&1 || return 1
   systemctl --user show-environment >/dev/null 2>&1 || return 1
-  local bin unit_dir unit
+  local bin unit_dir unit state_home
   bin="$(ag_antgain_bin)"
   [ -n "$bin" ] || return 1
+  state_home="${ANTGAIN_HOME:-${HOME}}"
   unit_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
   unit="${unit_dir}/antgain.service"
   mkdir -p "$unit_dir" || return 1
-  ANTGAIN_LINUX_ENV_FILE="${HOME}/.antgain/service.env"
-  ANTGAIN_LINUX_START_SCRIPT="${HOME}/.antgain/service.sh"
-  ANTGAIN_DATA_DIR="${ANTGAIN_DATA_DIR:-${HOME}/.antgain}"
+  ANTGAIN_LINUX_ENV_FILE="${state_home}/.antgain/service.env"
+  ANTGAIN_LINUX_START_SCRIPT="${state_home}/.antgain/service.sh"
+  ANTGAIN_DATA_DIR="${ANTGAIN_DATA_DIR:-${state_home}/.antgain}"
   # A root service default must not leak into a user installation.
-  [ "$ANTGAIN_DATA_DIR" = /var/lib/antgain ] && ANTGAIN_DATA_DIR="${HOME}/.antgain"
+  [ "$ANTGAIN_DATA_DIR" = /var/lib/antgain ] && ANTGAIN_DATA_DIR="${state_home}/.antgain"
   ag_write_linux_env_file "$ANTGAIN_API_KEY" || return 1
   ag_install_linux_start_script "$bin" || return 1
   cat >"$unit" <<EOF || return 1
@@ -238,11 +245,12 @@ ag_remove_user_cron_reboot() {
 ag_install_user_crontab_reboot() {
   [ "${OS_TYPE:-}" = "linux" ] || return 1
   command -v crontab >/dev/null 2>&1 || return 1
-  local line tab filtered rc=0
+  local line tab filtered rc=0 state_home
+  state_home="${ANTGAIN_HOME:-${HOME}}"
   # The command uses a private environment file, never an API key in crontab.
-  ANTGAIN_LINUX_ENV_FILE="${HOME}/.antgain/service.env"
-  ANTGAIN_LINUX_START_SCRIPT="${HOME}/.antgain/service.sh"
-  [ "$ANTGAIN_DATA_DIR" = /var/lib/antgain ] && ANTGAIN_DATA_DIR="${HOME}/.antgain"
+  ANTGAIN_LINUX_ENV_FILE="${state_home}/.antgain/service.env"
+  ANTGAIN_LINUX_START_SCRIPT="${state_home}/.antgain/service.sh"
+  [ "$ANTGAIN_DATA_DIR" = /var/lib/antgain ] && ANTGAIN_DATA_DIR="${state_home}/.antgain"
   ag_write_linux_env_file "$ANTGAIN_API_KEY" || return 1
   ag_install_linux_start_script "$(ag_antgain_bin)" || return 1
   printf -v line '@reboot sleep 30 && %q start >/dev/null 2>&1 # antgain-installer @reboot' "$ANTGAIN_LINUX_START_SCRIPT"
@@ -261,13 +269,18 @@ ag_install_user_crontab_reboot() {
 
 # User-level install: PATH, credentials, start node, optional boot (no sudo).
 ag_finalize_user_install() {
-  local api_key="$1"
+  local api_key="$1" state_home
   [ -n "$api_key" ] || return 1
-  [ "$ANTGAIN_DATA_DIR" = /var/lib/antgain ] && ANTGAIN_DATA_DIR="${HOME}/.antgain"
+  state_home="${ANTGAIN_HOME:-${HOME}}"
+  if [ -n "${ANTGAIN_HOME:-}" ]; then
+    mkdir -p "$ANTGAIN_HOME" || return 1
+    export ANTGAIN_HOME
+  fi
+  [ "$ANTGAIN_DATA_DIR" = /var/lib/antgain ] && ANTGAIN_DATA_DIR="${state_home}/.antgain"
   export ANTGAIN_DATA_DIR
   ag_ensure_user_path "$ANTGAIN_INSTALL_DIR"
   ag_save_user_api_key "$api_key" || return 1
-  rm -f "${HOME}/.antgain/env"
+  rm -f "${state_home}/.antgain/env"
   ag_remove_user_cron_reboot || return 1
   if ag_install_user_systemd_unit; then
     ag_print_success "User service installed"
@@ -752,6 +765,22 @@ ag_ensure_linux_user() {
 }
 
 ag_ensure_data_dir() {
+  local existed=1 owner=""
+  if [ -n "${ANTGAIN_HOME:-}" ]; then
+    [ -d "$ANTGAIN_HOME" ] || existed=0
+    ag_run_root mkdir -p "$ANTGAIN_HOME" || return 1
+    if id antgain >/dev/null 2>&1; then
+      case "$ANTGAIN_HOME" in
+        ''|/|/root|/home|/Users|/var|/var/lib|/etc|/usr|/tmp) ;;
+        *)
+          owner="$(stat -c '%U' "$ANTGAIN_HOME" 2>/dev/null || stat -f '%Su' "$ANTGAIN_HOME" 2>/dev/null || true)"
+          if [ "$existed" -eq 0 ] || [ "$owner" = "root" ] || [ "$owner" = "antgain" ]; then
+            ag_run_root chown "antgain:${ANTGAIN_SERVICE_GROUP:-$(id -gn antgain)}" "$ANTGAIN_HOME" || return 1
+          fi
+          ;;
+      esac
+    fi
+  fi
   ag_run_root mkdir -p "${ANTGAIN_DATA_DIR}/logs" || return 1
   if id antgain >/dev/null 2>&1; then
     ag_run_root chown -R "antgain:${ANTGAIN_SERVICE_GROUP:-$(id -gn antgain)}" "$ANTGAIN_DATA_DIR" || return 1
@@ -792,6 +821,12 @@ ag_write_linux_env_file() {
       printf 'HOME=%q\n' "$HOME"
     fi
     printf 'ANTGAIN_DATA_DIR=%q\n' "$ANTGAIN_DATA_DIR"
+    if [ -n "${ANTGAIN_HOME:-}" ]; then
+      printf 'ANTGAIN_HOME=%q\n' "$ANTGAIN_HOME"
+    elif [ -f "$ANTGAIN_LINUX_ENV_FILE" ]; then
+      # Preserve a previously configured ANTGAIN_HOME when no override is given.
+      grep '^ANTGAIN_HOME=' "$ANTGAIN_LINUX_ENV_FILE" || true
+    fi
     printf 'INSTALL_DIR=%q\n' "$ANTGAIN_INSTALL_DIR"
     printf 'LOG_LEVEL=%q\n' "${LOG_LEVEL:-info}"
     printf 'LOG_DIR=%q\n' "${ANTGAIN_DATA_DIR}/logs"
@@ -1148,6 +1183,11 @@ ag_install_systemd_service() {
     fi
   fi
 
+  local rw_paths="\"${ANTGAIN_DATA_DIR}\" \"${ANTGAIN_INSTALL_DIR}\" /tmp"
+  if [ -n "${ANTGAIN_HOME:-}" ] && [ "$ANTGAIN_HOME" != "$ANTGAIN_DATA_DIR" ]; then
+    rw_paths="\"${ANTGAIN_HOME}\" ${rw_paths}"
+  fi
+
   cat > /etc/systemd/system/antgain.service <<EOF || return 1
 [Unit]
 Description=AntGain CLI Node
@@ -1168,7 +1208,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=read-only
-ReadWritePaths="${ANTGAIN_DATA_DIR}" "${ANTGAIN_INSTALL_DIR}" /tmp
+ReadWritePaths=${rw_paths}
 StateDirectory=antgain
 StandardOutput=journal
 StandardError=journal
